@@ -1,6 +1,10 @@
 name: Check & fix styling
 
-on: [push]
+on:
+  push:
+    branches: [ main, master, develop, claude/* ]
+  pull_request:
+    branches: [ main, master, develop ]
 
 jobs:
   php-cs-fixer:
@@ -8,16 +12,30 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
         with:
           ref: ${{ github.head_ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Run PHP CS Fixer
-        uses: docker://oskarstark/php-cs-fixer-ga
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
         with:
-          args: --config=.php_cs.dist --allow-risky=yes
+          php-version: '8.2'
+          extensions: dom, curl, libxml, mbstring, zip
+          coverage: none
+          tools: composer:v2, cs2pr, php-cs-fixer
+
+      - name: Run PHP CS Fixer (dry-run)
+        run: php-cs-fixer fix --config=.php-cs-fixer.php --dry-run --diff --format=checkstyle | cs2pr
+        continue-on-error: true
+
+      - name: Run PHP CS Fixer (fix)
+        if: github.event_name == 'push'
+        run: php-cs-fixer fix --config=.php-cs-fixer.php --allow-risky=yes
 
       - name: Commit changes
-        uses: stefanzweifel/git-auto-commit-action@v4
+        if: github.event_name == 'push'
+        uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          commit_message: Fix styling
+          commit_message: "style: fix code style with PHP CS Fixer"
+          commit_author: "GitHub Actions <actions@github.com>"
